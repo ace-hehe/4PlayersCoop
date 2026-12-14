@@ -311,19 +311,32 @@ void Bind(EngineTable& table, std::uintptr_t base, std::size_t size) {
     constexpr std::uint8_t sceneCameraCopy[]{0xE8, 0x81, 0xD8, 0x45, 0x04};
     constexpr std::uint8_t updateControlPrefix[]{0x56, 0x57, 0x48, 0x83, 0xEC, 0x38, 0x48, 0x89, 0xCE};
     constexpr std::uint8_t updateControlSceneLoad[]{0xC5, 0xFA, 0x10, 0x05, 0x44, 0xF2, 0xEC, 0x09};
-    const auto matches = [base](std::uintptr_t rva, const auto& bytes) {
-        return std::memcmp(reinterpret_cast<const void*>(base + rva), bytes, sizeof(bytes)) == 0;
+    const auto matches = [base](const char* name, std::uintptr_t rva, const auto& bytes) {
+        if (std::memcmp(reinterpret_cast<const void*>(base + rva), bytes, sizeof(bytes)) != 0) {
+            SHVI_LOG("coop camera: mismatch at %s (rva 0x%llX)", name, static_cast<unsigned long long>(rva));
+            return false;
+        }
+        return true;
     };
-    if (size < kSceneHeadingRva + sizeof(float) ||
-        !matches(kBuildFrameRva, framePrefix) || !matches(kPrepareSceneRva, scenePrefix) ||
-        !matches(kBuildFrustumRva, frustumPrefix) || !matches(kApplyViewRva, applyPrefix) ||
-        !matches(kPrepareSceneCallRva, prepareCall) || !matches(kBuildFrustumCallRva, frustumCall) ||
-        !matches(kPublishCallRva, publishCall) || !matches(kSceneLensScaleRva, lensPrefix) ||
-        !matches(kPublishSceneCameraRva, sceneCameraPrefix) ||
-        !matches(kPublishSceneCameraCallRva, sceneCameraCall) ||
-        !matches(kCopySceneCameraCallRva, sceneCameraCopy) ||
-        !matches(kUpdatePlayerControlCamRva, updateControlPrefix) ||
-        !matches(kUpdatePlayerControlCamSceneLoadRva, updateControlSceneLoad)) {
+    if (size < kSceneHeadingRva + sizeof(float)) {
+        SHVI_LOG("coop camera: image too small (size=0x%llX, need=0x%llX)",
+                 static_cast<unsigned long long>(size),
+                 static_cast<unsigned long long>(kSceneHeadingRva + sizeof(float)));
+        return;
+    }
+    if (!matches("framePrefix", kBuildFrameRva, framePrefix) ||
+        !matches("scenePrefix", kPrepareSceneRva, scenePrefix) ||
+        !matches("frustumPrefix", kBuildFrustumRva, frustumPrefix) ||
+        !matches("applyPrefix", kApplyViewRva, applyPrefix) ||
+        !matches("prepareCall", kPrepareSceneCallRva, prepareCall) ||
+        !matches("frustumCall", kBuildFrustumCallRva, frustumCall) ||
+        !matches("publishCall", kPublishCallRva, publishCall) ||
+        !matches("lensPrefix", kSceneLensScaleRva, lensPrefix) ||
+        !matches("sceneCameraPrefix", kPublishSceneCameraRva, sceneCameraPrefix) ||
+        !matches("sceneCameraCall", kPublishSceneCameraCallRva, sceneCameraCall) ||
+        !matches("sceneCameraCopy", kCopySceneCameraCallRva, sceneCameraCopy) ||
+        !matches("updateControlPrefix", kUpdatePlayerControlCamRva, updateControlPrefix) ||
+        !matches("updateControlSceneLoad", kUpdatePlayerControlCamSceneLoadRva, updateControlSceneLoad)) {
         SHVI_LOG("coop camera: gameplay frame signature mismatch");
         return;
     }

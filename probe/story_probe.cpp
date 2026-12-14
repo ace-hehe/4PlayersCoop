@@ -324,6 +324,8 @@ struct CloneSlot {
     bool wasMoving = false;
     bool wasInVeh = false;
     bool wasAiming = false;
+    float aimYaw = 0.0f;
+    float aimPitch = 0.0f;
     bool armed = false;
     float lastTaskHdgRad = -10.0f;
     float lastWalkPace = 0.0f;
@@ -382,6 +384,8 @@ struct ProtagonistCombatState {
     Vec3 lastAimTarget{};
     bool lastAimWalking = false;
     bool wasAiming = false;
+    float aimYaw = 0.0f;
+    float aimPitch = 0.0f;
     bool prevSwitchLeft = false;
     bool prevSwitchRight = false;
     bool usingKeyboard = false;
@@ -4958,11 +4962,9 @@ void run(void*) {
                 playerPose.update(hasSimulatedAim, protCurWpn, tNow, hasFreeAimCheck);
                 protCombat.wasAiming = true;
                 float pAimDx = camFx, pAimDy = camFy;
-                const Ref target = update_aim_lock(
-                    protCombat.aimLock, protCombat.aimStickHeld, player, ppos,
-                    pStickR, pStickU, camFx, camFy, camRx, camRy,
-                    45.0f, player, clones, hasForward, hasIsDead, friendlyFireEnabled, hasHumanPed,
-                    pAimDx, pAimDy, manualSwitchDir);
+                protCombat.aimLock = {};
+                resolve_aim_direction(player, pStickR, pStickU, camFx, camFy, camRx, camRy, hasForward, pAimDx, pAimDy);
+                const Ref target{};
                 // The movement task alone does not raise P1's arms. Request the pose
                 // independently of attack input, including when firing without a lock.
                 const bool instantAim = !valid(target) || team_aim(target, player, clones, friendlyFireEnabled);
@@ -5357,18 +5359,53 @@ void run(void*) {
                                 w = clone_effective_weapon(c, hasGetCurWpn, hasHeldWpn);
                             }
                             if (is_firearm_weapon(w)) {
-                                float aimDx = camFx, aimDy = camFy;
-                                const Ref prevLock = c.lastAimLock;
-                                const Ref target = update_aim_lock(
-                                    c.lastAimLock, c.aimStickHeld, c.actor, cpos,
-                                    in.aimRight, in.aimUp, camFx, camFy, camRx, camRy,
-                                    45.0f, player, clones, hasForward, hasIsDead, friendlyFireEnabled,
-                                    hasHumanPed, aimDx, aimDy, in.manualSwitchDir);
-                                Vec3 aimPos{cpos.x + aimDx * 25.0f, cpos.y + aimDy * 25.0f, cpos.z + 0.4f};
+                                const auto update_clone_aim_angles = [&](float zOff) -> Vec3 {
+                                    if (freshAim) {
+                                        float fx = camFx, fy = camFy;
+                                        if (hasForward) {
+                                            const Vec3 fwd = A::GET_ENTITY_FORWARD_VECTOR(c.actor);
+                                            if (finite(fwd) && std::hypot(fwd.x, fwd.y) > 0.001f) { fx = fwd.x; fy = fwd.y; }
+                                        }
+                                        c.aimYaw = wrap_rad(std::atan2(-fx, fy));
+                                        c.aimPitch = 0.0f;
+                                    }
+                                    const auto aim_at = [&](float yaw, float pitch) -> Vec3 {
+                                        const float cp = std::cos(pitch);
+                                        return Vec3{cpos.x - std::sin(yaw) * cp * 25.0f,
+                                                    cpos.y + std::cos(yaw) * cp * 25.0f,
+                                                    cpos.z + zOff + std::sin(pitch) * 25.0f};
+                                    };
+                                    const auto on_screen = [&](const Vec3& p) -> bool {
+                                        if (!hasScreenCoord) return true;
+                                        float sx = 0.0f, sy = 0.0f;
+                                        return A::GET_SCREEN_COORD_FROM_WORLD_COORD(p, shvi_p2u(&sx), shvi_p2u(&sy)) &&
+                                            sx >= 0.03f && sx <= 0.97f && sy >= 0.03f && sy <= 0.97f;
+                                    };
+                                    const float prevYaw = c.aimYaw;
+                                    const float prevPitch = c.aimPitch;
+                                    const float nextYaw = std::fabs(in.aimRight) > 0.15f
+                                        ? wrap_rad(prevYaw - in.aimRight * 2.6f * dt) : prevYaw;
+                                    const float nextPitch = std::fabs(in.aimUp) > 0.15f
+                                        ? std::clamp(prevPitch + in.aimUp * 1.8f * dt, -1.0f, 1.0f) : prevPitch;
+                                    if (on_screen(aim_at(nextYaw, nextPitch)) || !on_screen(aim_at(prevYaw, prevPitch))) {
+                                        c.aimYaw = nextYaw;
+                                        c.aimPitch = nextPitch;
+                                    } else if (on_screen(aim_at(nextYaw, prevPitch))) {
+                                        c.aimYaw = nextYaw;
+                                    } else if (on_screen(aim_at(prevYaw, nextPitch))) {
+                                        c.aimPitch = nextPitch;
+                                    }
+                                    return aim_at(c.aimYaw, c.aimPitch);
+                                };
+                                const Ref prevLock{};
+                                const Ref target{};
+                                Vec3 aimPos = update_clone_aim_angles(0.4f);
                                 if (valid(target)) {
                                     Vec3 tp = target_aim_point(target);
                                     if (finite(tp)) aimPos = tp;
                                 }
+                                const Vec3 prevAimTarget = c.lastAimTarget;
+                c.lastAimTarget = aimPos;
                                 const bool lockChanged = !same(target, prevLock);
                                 if (freshAim || lockChanged || (tNow - c.lastAimTaskMs >= 1200)) {
                                     if (valid(target) && hasVehAimPed) A::TASK_VEHICLE_AIM_AT_PED(c.actor, target);
@@ -5402,17 +5439,53 @@ void run(void*) {
                 c.wasMoving = false;
                 if (hasMoveRate) A::SET_PED_MOVE_RATE_OVERRIDE(c.actor, 1.0f);
 
-                float aimDx = camFx, aimDy = camFy;
-                const Ref target = update_aim_lock(
-                    c.lastAimLock, c.aimStickHeld, c.actor, cpos,
-                    in.aimRight, in.aimUp, camFx, camFy, camRx, camRy,
-                    42.0f, player, clones, hasForward, hasIsDead, friendlyFireEnabled, hasHumanPed,
-                    aimDx, aimDy, in.manualSwitchDir);
-                Vec3 aimPos{cpos.x + aimDx * 25.0f, cpos.y + aimDy * 25.0f, cpos.z + 0.45f};
+                const auto update_clone_aim_angles = [&](float zOff) -> Vec3 {
+                    if (freshAim) {
+                        float fx = camFx, fy = camFy;
+                        if (hasForward) {
+                            const Vec3 fwd = A::GET_ENTITY_FORWARD_VECTOR(c.actor);
+                            if (finite(fwd) && std::hypot(fwd.x, fwd.y) > 0.001f) { fx = fwd.x; fy = fwd.y; }
+                        }
+                        c.aimYaw = wrap_rad(std::atan2(-fx, fy));
+                        c.aimPitch = 0.0f;
+                    }
+                    const auto aim_at = [&](float yaw, float pitch) -> Vec3 {
+                        const float cp = std::cos(pitch);
+                        return Vec3{cpos.x - std::sin(yaw) * cp * 25.0f,
+                                    cpos.y + std::cos(yaw) * cp * 25.0f,
+                                    cpos.z + zOff + std::sin(pitch) * 25.0f};
+                    };
+                    const auto on_screen = [&](const Vec3& p) -> bool {
+                        if (!hasScreenCoord) return true;
+                        float sx = 0.0f, sy = 0.0f;
+                        return A::GET_SCREEN_COORD_FROM_WORLD_COORD(p, shvi_p2u(&sx), shvi_p2u(&sy)) &&
+                            sx >= 0.03f && sx <= 0.97f && sy >= 0.03f && sy <= 0.97f;
+                    };
+                    const float prevYaw = c.aimYaw;
+                    const float prevPitch = c.aimPitch;
+                    const float nextYaw = std::fabs(in.aimRight) > 0.15f
+                        ? wrap_rad(prevYaw - in.aimRight * 2.6f * dt) : prevYaw;
+                    const float nextPitch = std::fabs(in.aimUp) > 0.15f
+                        ? std::clamp(prevPitch + in.aimUp * 1.8f * dt, -1.0f, 1.0f) : prevPitch;
+                    if (on_screen(aim_at(nextYaw, nextPitch)) || !on_screen(aim_at(prevYaw, prevPitch))) {
+                        c.aimYaw = nextYaw;
+                        c.aimPitch = nextPitch;
+                    } else if (on_screen(aim_at(nextYaw, prevPitch))) {
+                        c.aimYaw = nextYaw;
+                    } else if (on_screen(aim_at(prevYaw, nextPitch))) {
+                        c.aimPitch = nextPitch;
+                    }
+                    return aim_at(c.aimYaw, c.aimPitch);
+                };
+                c.lastAimLock = {};
+                const Ref target{};
+                Vec3 aimPos = update_clone_aim_angles(0.45f);
                 if (valid(target)) {
                     Vec3 tp = target_aim_point(target);
                     if (finite(tp)) aimPos = tp;
                 }
+                const Vec3 prevAimTarget = c.lastAimTarget;
+                c.lastAimTarget = aimPos;
 
                 std::uint32_t w = clone_effective_weapon(c, hasGetCurWpn, hasHeldWpn);
                 const bool armedNow = is_firearm_weapon(w);
@@ -5451,12 +5524,13 @@ void run(void*) {
                         aimSpeed = 0.0f;
                     }
                     const bool goMoved = (std::fabs(go.x - c.lastAimGo.x) + std::fabs(go.y - c.lastAimGo.y)) > (walking ? 1.0f : 6.0f);
-                    const bool aimMoved = aim_task_moved(aimPos, c.lastAimTarget, instantAim && valid(target));
+                    const bool aimMoved = aim_task_moved(aimPos, prevAimTarget, instantAim && valid(target));
                     if (freshAim || walking != c.lastAimWalking || goMoved || aimMoved || (tNow - c.lastAimTaskMs >= 3500)) {
                         A::TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD(c.actor, go, aimPos, aimSpeed, 0.5f, 0, instantAim ? 1 : 0, 0, Ref{});
                         c.lastAimTaskMs = tNow;
                         c.lastAimGo = go;
-                        c.lastAimTarget = aimPos;
+                        const Vec3 prevAimTarget = c.lastAimTarget;
+                c.lastAimTarget = aimPos;
                         c.lastAimWalking = walking;
                     }
                 }
@@ -5571,9 +5645,7 @@ void run(void*) {
             }
 
             if (hasScreenCoord && !menu.IsOpen()) {
-                const auto append_lock_reticle = [&](Ref target, shvi::ui::Color color, const char* tag) {
-                    if (!valid(target) || !A::DOES_ENTITY_EXIST(target)) return;
-                    const Vec3 tp = target_aim_point(target);
+                const auto append_world_reticle = [&](const Vec3& tp, shvi::ui::Color color, const char* tag) {
                     if (!finite(tp)) return;
                     float sx = 0.0f, sy = 0.0f;
                     if (A::GET_SCREEN_COORD_FROM_WORLD_COORD(tp, shvi_p2u(&sx), shvi_p2u(&sy)) &&
@@ -5581,13 +5653,13 @@ void run(void*) {
                         coop_menu::Menu::AppendReticle(reticles, sx, sy, color, tag);
                     }
                 };
-                if (coopCam.active && valid(protCombat.aimLock)) {
-                    append_lock_reticle(protCombat.aimLock, {80, 235, 255, 235},
-                                        protCombat.usingKeyboard ? "P1 [Q/E]" : "P1 [LB/RB]");
-                }
+                const auto append_lock_reticle = [&](Ref target, shvi::ui::Color color, const char* tag) {
+                    if (!valid(target) || !A::DOES_ENTITY_EXIST(target)) return;
+                    append_world_reticle(target_aim_point(target), color, tag);
+                };
                 for (const auto& c : clones) {
-                    if (c.wasAiming && valid(c.lastAimLock) && c.slotId < 3) {
-                        append_lock_reticle(c.lastAimLock, kPlayerColors[c.slotId + 1], coop_menu::slot_tag(c.slotId));
+                    if (c.wasAiming && c.slotId < 3 && finite(c.lastAimTarget)) {
+                        append_world_reticle(c.lastAimTarget, kPlayerColors[c.slotId + 1], coop_menu::slot_tag(c.slotId));
                     }
                     if (c.underCloseAttack && valid(c.actor) && A::DOES_ENTITY_EXIST(c.actor) && c.slotId < 3) {
                         const Vec3 cp = A::GET_ENTITY_COORDS(c.actor, true);

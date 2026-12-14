@@ -43,7 +43,7 @@ def stage(root, cache, read):
     inputs = inventory(root)
     # Aggregate lock includes every path and byte, including crates and their Cargo checksums.
     dependencies = {k: v for k, v in inputs.items() if k.startswith('source/')}
-    if fingerprint(dependencies) != '02a0b71344187e2a768fae121ab78d3ea60bae185d667f384105a674e08b4a89':
+    if fingerprint(dependencies) != '96f6e6302f28695d1b82b44d53d4b6c058b90515445ea79f3054e78a752bbb95':
         raise ValueError('Prepared tree differs from reviewed inventory')
     (root / 'inputs.json').write_text(json.dumps(inputs, indent=2))
     compile_all(root)

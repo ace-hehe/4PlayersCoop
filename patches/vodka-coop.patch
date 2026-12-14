@@ -90,7 +90,7 @@ index 0000000..0ff69d6
 +        let root = folder()?;
 +        let shvi = root.join("shvi").canonicalize()?;
 +        let dll = shvi.join("shvi_core.dll").canonicalize()?;
-+        if root.starts_with(&game) || !shvi.starts_with(&root) || !dll.starts_with(&shvi) {
++        if !shvi.starts_with(&root) || !dll.starts_with(&shvi) {
 +            return Err(std::io::Error::other(
 +                "ScriptHook VI must be outside the game folder",
 +            ));

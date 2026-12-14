@@ -6,7 +6,7 @@ from build import compile_all, OUTPUTS
 from prepare import prepare
 
 BUILD_FILES = """scripts/build.py scripts/prepare.py scripts/stage.py scripts/upstream.json
-patches/larp-v1.2.4-coop.patch patches/scripthook-vi-coop.patch patches/minhook-coop.patch
+patches/vodka-coop.patch patches/scripthook-vi-coop.patch patches/minhook-coop.patch
 probe/CMakeLists.txt probe/coop_camera_core.cmake probe/coop_camera_bridge.inl
 probe/coop_camera_view.h probe/coop_spawn_bridge.inl probe/coop_menu.h probe/coop_health.h
 probe/coop_input_bridge.cpp probe/coop_input_bridge.h probe/story_probe.cpp
@@ -43,7 +43,7 @@ def stage(root, cache, read):
     inputs = inventory(root)
     # Aggregate lock includes every path and byte, including crates and their Cargo checksums.
     dependencies = {k: v for k, v in inputs.items() if k.startswith('source/')}
-    if fingerprint(dependencies) != '4cbcc14724303342a99513d8d374792d89b6bc397d27daa857d0f49dccc76603':
+    if fingerprint(dependencies) != '02a0b71344187e2a768fae121ab78d3ea60bae185d667f384105a674e08b4a89':
         raise ValueError('Prepared tree differs from reviewed inventory')
     (root / 'inputs.json').write_text(json.dumps(inputs, indent=2))
     compile_all(root)

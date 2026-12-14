@@ -11,7 +11,7 @@ RUST = '+1.98.1'
 TARGET = 'x86_64-pc-windows-msvc'
 SDK = '10.0.22621.0'
 OUTPUTS = {
-    'bin/larp-coop.exe': f'rust/{TARGET}/release/larp.exe',
+    'bin/larp-coop.exe': f'rust/{TARGET}/release/vodka.exe',
     'runtime/shvi/shvi_core.dll': 'core/Release/shvi_core.dll',
     'runtime/shvi/plugins/story_probe.asi': 'plugin/Release/story_probe.asi',
 }

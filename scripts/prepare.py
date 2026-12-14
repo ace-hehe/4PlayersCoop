@@ -5,7 +5,7 @@ import urllib.request
 import zipfile
 from build import RUST, run, sha256
 
-PATCHES = {'larp': 'larp-v1.2.4-coop', 'minhook': 'minhook-coop',
+PATCHES = {'larp': 'vodka-coop', 'minhook': 'minhook-coop',
            'scripthook-vi': 'scripthook-vi-coop'}
 
 

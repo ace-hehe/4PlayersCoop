@@ -67,6 +67,15 @@ $env:LARP_DS_TRIGGERS = '1'
 $env:LARP_PROMPTS = 'auto'
 $env:LARP_NO_MODS = '1'
 $env:LARP_CONTROLS = 'auto'
+$shaderReplace = Join-Path $larpDir 'shader-replace'
+if (Test-Path -LiteralPath $shaderReplace -PathType Container) {
+    $env:LARP_SHADER_REPLACE = $shaderReplace
+}
+$d3d12Src = Join-Path $larpDir 'D3D12'
+$d3d12Dst = Join-Path $bin 'D3D12'
+if ((Test-Path -LiteralPath $d3d12Src -PathType Container) -and -not (Test-Path -LiteralPath $d3d12Dst -PathType Container)) {
+    Copy-Item -LiteralPath $d3d12Src -Destination $d3d12Dst -Recurse
+}
 if ($Demo) {
     $env:LARP_COOP_DEMO = '1'
     $env:LARP_COOP_DEMO_REDIRECT = '0'

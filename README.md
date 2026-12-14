@@ -2,7 +2,7 @@
 
 Experience GTA VI Story Mode with up to three friends through shared-screen cooperative gameplay. Play locally on the same PC or remotely using input-streaming tools, without dedicated multiplayer servers.
 
-**4PlayersCoop v1.1.0 for LarpCity 1.2.4.** Choose the matching version on [GitHub Releases](https://github.com/vyksav/4PlayersCoop/releases) before installing.
+**4PlayersCoop v1.1.0 for [vodka](https://github.com/skuza-oss/vodka) (`main`).** Choose the matching version on [GitHub Releases](https://github.com/vyksav/4PlayersCoop/releases) before installing.
 
 [Installation](#clean-installation) · [Upgrade](#upgrading-from-v100) · [Full controls](CONTROLS.md) · [Changelog](CHANGELOG.md) · [Support](#support-and-bug-reports)
 
@@ -31,9 +31,9 @@ Version 1.1.0 adds configurable Friendly Fire, improves the Mod Menu layout and 
 
 | Component | What you need |
 | --- | --- |
-| Platform | Windows x64 with a working LarpCity installation and its runtime prerequisites |
+| Platform | Windows x64 with a working **vodka** installation and its runtime prerequisites |
 | Game | Your own GTA VI Xbox Series build `1.0.2.1` with `game_scarlett_master.exe` (PE timestamp `1794606036`) |
-| Stable track | **LARP 1.2.4** is the base. Other LARP versions and forks have not been officially validated. |
+| Stable track | **vodka (`main`)** is the base. |
 | Input | One device per simultaneous player. Keyboard and mouse count as one device. See [controller mappings](CONTROLS.md). |
 
 Experimental AMD support is available through a separate build based on LARP-AMD 4.6. Compatibility, performance and stability may vary across GPU models.
@@ -44,9 +44,9 @@ Co-op runs in offline Story Mode. Everyone shares one view. Remote desktop tools
 
 ## Clean installation
 
-1. Set up LarpCity 1.2.4 in a fresh folder. Run its `configure.cmd` and confirm that `game-dir.txt` points to the folder containing the game executable. Check that Story Mode starts, then close it.
-2. Download `4PlayersCoop-v1.1.0-Windows-x64.zip` and the release's `SHA256SUMS.txt` from [GitHub Releases](https://github.com/vyksav/4PlayersCoop/releases). In PowerShell, run `Get-FileHash .\4PlayersCoop-v1.1.0-Windows-x64.zip -Algorithm SHA256` and compare the result with the ZIP's entry. Stop if they differ.
-3. Extract the **entire Windows ZIP** into LarpCity. You should see `Play-Coop.cmd`, `PROVENANCE.json` and the ZIP's own `SHA256SUMS.txt` beside `game-dir.txt`. Keep the downloaded outer checksum file elsewhere.
+1. Set up **vodka** in a fresh folder. Run its `configure.cmd` and confirm that `game-dir.txt` points to the folder containing the game executable. Check that Story Mode starts, then close it.
+2. Build or download `4PlayersCoop-v1.1.0-Windows-x64.zip` and `SHA256SUMS.txt`. In PowerShell, run `Get-FileHash .\4PlayersCoop-v1.1.0-Windows-x64.zip -Algorithm SHA256` and compare the result with the ZIP's entry. Stop if they differ.
+3. Extract the **entire Windows ZIP** into your **vodka** folder. You should see `Play-Coop.cmd`, `PROVENANCE.json` and the ZIP's own `SHA256SUMS.txt` beside `game-dir.txt`. Keep the downloaded outer checksum file elsewhere.
 4. Run **Play-Coop.cmd**. Once you can move in Story Mode, press **F8** and select **P2 → Create P2**.
 
 The launcher checks the packaged host (`bin/larp-coop.exe`), core (`runtime/shvi/shvi_core.dll`) and plugin (`runtime/shvi/plugins/story_probe.asi`) against both internal records. If a component fails verification, re-extract the complete matching ZIP. The package already places each file where it belongs.
